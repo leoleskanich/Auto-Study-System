@@ -1,0 +1,5 @@
+# On the Raspberry Pi, prefer apt for these: python3-tk python3-serial python3-opencv
+# then: pip install ultralytics   (inside a venv made with --system-site-packages)
+pyserial>=3.5
+opencv-python>=4.8   # skip on the Pi; use apt's python3-opencv
+ultralytics

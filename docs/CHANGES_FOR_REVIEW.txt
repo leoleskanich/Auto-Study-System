@@ -1,0 +1,351 @@
+STUDYAI - GUI + ARDUINO ADDITIONS: SUMMARY FOR GROUP REVIEW
+=============================================================
+
+Short version: we now have a touchscreen GUI (study_gui.py) that runs the
+same detection and alarm logic as Raspberry_Compatible_Code.py, and adds
+study/break sessions, a results screen, a CSV log and Arduino port handling.
+There is also an optional upgraded Arduino sketch that adds the 4-digit
+display and an LED.
+
+Nothing in the group's existing files was changed:
+    Raspberry_Compatible_Code.py, python_code.py, A.S.S_arduino.ino are untouched.
+
+
+-------------------------------------------------------------
+1. NEW FILES
+-------------------------------------------------------------
+
+study_gui.py
+    The GUI program. Runs on the Raspberry Pi 5 and on Windows for testing.
+
+arduino/study_display/study_display.ino
+    Optional upgraded Arduino sketch: same serial format as A.S.S_arduino.ino
+    and the buzzer is still on pin 8, plus the 4-digit 7-segment display and an LED.
+
+run_studyai.sh
+    Pi launcher: activates the .venv (if there is one) and starts the GUI.
+    Example: ./run_studyai.sh --fullscreen
+
+StudyAI.desktop
+    Pi menu/desktop shortcut. Assumes the project is in /home/pi/StudyAI,
+    so edit the two paths if ours is somewhere else.
+
+requirements.txt
+    Python packages: pyserial, opencv-python, ultralytics.
+
+study_sessions.csv   (created automatically)
+    One row per finished study session (see section 7).
+
+CHANGES_FOR_REVIEW.txt
+    This file.
+
+Can be deleted (left over from earlier testing, not used anymore):
+    study_log.csv, yolo26n.pt
+
+
+-------------------------------------------------------------
+2. HOW TO RUN
+-------------------------------------------------------------
+
+Windows (for testing):
+    pip install opencv-python ultralytics pyserial
+    python study_gui.py
+
+Raspberry Pi 5:
+    sudo apt install -y python3-tk python3-serial python3-opencv python3-numpy
+    python3 -m venv --system-site-packages .venv
+    source .venv/bin/activate
+    pip install ultralytics
+    sudo usermod -aG dialout $USER      (lets the app use the serial port;
+                                         log out and back in afterwards)
+    ./run_studyai.sh --fullscreen
+
+Command-line options (all optional):
+    --minutes 25       study session length
+    --break 5          break length (before distracted time is subtracted)
+    --sessions 4       how many study sessions in a row
+    --port COM8        force a serial port (default: auto-detect, e.g.
+                       /dev/ttyACM0 on the Pi, COMx on Windows)
+    --camera 1         webcam number
+    --model yolo11n.pt YOLO model file
+    --no-camera        start with the camera off (timer + Arduino only)
+    --fullscreen       start fullscreen (good for the Pi touchscreen)
+
+Keyboard: Space = start/pause, A = silence alarm, F11 = fullscreen,
+          Esc = leave fullscreen, Ctrl+Q = quit.
+
+The first run downloads yolo11n.pt automatically (needs internet once).
+
+
+-------------------------------------------------------------
+3. WHAT THE GUI LOOKS LIKE
+-------------------------------------------------------------
+
+Designed for 800x480 (Pi touchscreen); the window can be resized. Dark theme,
+big buttons, +/- steppers that repeat when held (no typing needed).
+
+Left side:
+    - Live webcam feed with the YOLO boxes (same colors as the group's code:
+      orange = phone, green = everything else)
+    - Colored status bar: green = STUDY SETUP VISIBLE / NO PHONE OVERLAP,
+      orange = PHONE OVERLAP x/5s, red = DISTRACTED, gray = UNCERTAIN
+    - "Seen: ..." list of detected objects + FPS
+
+Right side, three tabs:
+
+  Session tab
+    - State + session number (e.g. "STUDYING · 2/4", "BREAK · 2/4", "ALARM!")
+    - Big countdown (HH:MM:SS); turns green during breaks
+    - Progress bar
+    - Study time stepper (minutes)
+    - Start / Pause / Resume / New session button
+    - End (during study) / Skip break (during break)
+    - Silence alarm button (red; only active while the alarm is on)
+    - Stats: Session time, Current distraction, Total distracted,
+      Distraction %, Alarm ON/OFF, Break earned
+
+  Settings tab
+    - Sessions (1-12, default 4)
+    - Break (0-60 min, default 5)
+    - "Start break automatically" (default on)
+    - Phone grace (= DISTRACTION_DELAY_SECONDS, default 5)
+    - Alarm after (= ALARM_DELAY_SECONDS, default 25)
+    - "Alarm stops when phone is put down" (default off; see section 5)
+    - Camera # and Start/Stop camera
+    - Fullscreen, Quit
+
+  Arduino tab
+    - Port dropdown, Refresh, Connect/Disconnect
+    - Test alarm (sends the alarm for 2 s), Test display (shows "d 42")
+    - Message log (connections, distractions, alarms, Arduino replies)
+
+
+-------------------------------------------------------------
+4. LOGIC COPIED FROM Raspberry_Compatible_Code.py (should behave the same)
+-------------------------------------------------------------
+
+The group's script can't be imported (it asks input() and starts the camera as
+soon as it loads), so this logic is copied into study_gui.py. If we change the
+rules in one file, we have to change the other one too.
+
+Same settings and values:
+    MODEL_PATH = "yolo11n.pt", CAMERA_INDEX = 0, 640x480 frames, INFERENCE_SIZE 320
+    BAUD_RATE = 9600, SERIAL_UPDATE_INTERVAL = 0.25
+    DISTRACTION_DELAY_SECONDS = 5, ALARM_DELAY_SECONDS = 25
+    Confidence per object: person 0.50, cell phone 0.40, book 0.10,
+                           laptop 0.55, tablet 0.35
+    Same boxes_overlap() and format_timer() functions.
+
+Same rules:
+    - Distracted = a phone box overlaps a person box for 5 seconds.
+    - Distraction time counts from the end of that 5-second grace period.
+    - Alarm turns on after 25 seconds of distraction.
+    - Acknowledging the alarm (button or A key) snoozes it for another 25 s.
+    - When the phone goes away, the time is added to the total and the alarm
+      timer resets.
+    - Same status names: DISTRACTED, PHONE OVERLAP x/5s, UNCERTAIN,
+      STUDY SETUP VISIBLE, NO PHONE OVERLAP.
+    - Same end-of-session results: total session time, total distracted
+      time, distraction percentage. Shown in a popup instead of printed.
+
+Running YOLO on its own thread: the camera + YOLO loop runs in the background
+so the buttons and timer don't freeze while YOLO is working on a frame. The
+GUI only shows the newest frame.
+
+
+-------------------------------------------------------------
+5. BEHAVIOR THAT IS NEW OR DIFFERENT FROM THE GROUP'S SCRIPT
+-------------------------------------------------------------
+
+a) Session length is set with the on-screen stepper, not input().
+
+b) Pause / Resume. While paused, distraction is not counted.
+
+c) BREAKS (new)
+    - After a study session finishes, a break starts.
+    - Break length = set break time - that session's total distracted time.
+      Example: 5:00 break, 1:20 distracted -> 3:40 break.
+    - If distracted time >= break time, there's no break (popup says so).
+    - Ending a study session early with "End" gives no break.
+    - The phone is NOT monitored during breaks (no alarm, no distraction).
+    - "Skip break" ends the break early.
+
+d) MULTIPLE SESSIONS (new)
+    - Set "Sessions" (default 4). Press Start once; it runs
+      study -> break -> study -> break -> ... -> last study automatically.
+    - If a session earns no break, the next session starts right away.
+    - Each session's break only depends on that session's distraction.
+    - No break after the last session. (Decision for the group: keep this,
+      or give a break after the last one too?)
+    - "End" during a study session stops the whole run.
+    - Results popup after every session; the last one also shows totals for
+      the whole run. If a popup is still open when a new one appears, the
+      old one closes so they don't stack up.
+
+e) SMOOTHING (new; changes detection timing compared to the group's script)
+    Problem in the original: one single frame where YOLO loses the phone
+    resets the 5-second timer to zero. YOLO nano loses phones often (tilted,
+    blurry, covered by a hand), so real phone use could never reach 5 s.
+    Fix: look at the last 3 seconds of frames instead of only the current one.
+        SMOOTH_WINDOW_SECONDS  = 3.0  (look at the last 3 s of frames)
+        SMOOTH_ENTER_RATIO     = 0.6  (phone use starts when the overlap shows
+                                       up in at least 60% of them)
+        SMOOTH_RELEASE_SECONDS = 2.0  (ends only after 2 s with no overlap at all)
+    Simulated test at ~5 FPS (real phone use, phone missed in 25% of frames):
+        longest unbroken streak: old 2.4 s (never reaches 5 s) / new 19.6 s.
+    Random single-frame false detections only reach ~1.8 s, so they still
+    never count as a distraction.
+    Side effect: each distraction ends ~2 s after the phone is put down, so
+    it counts up to ~2 s extra.
+    Raspberry_Compatible_Code.py does NOT have this smoothing.
+
+f) Alarm behavior (kept the same, made optional)
+    In the group's code the alarm stays on after the phone is put down,
+    until someone acknowledges it. The GUI does the same by default. The
+    Settings checkbox "Alarm stops when phone is put down" changes that.
+    (Decision for the group: which one do we want?)
+
+g) Distraction only counts while a session is running. If the phone was
+   already overlapping before Start was pressed, only the time after Start
+   counts.
+
+h) Works without parts of the setup:
+    - no OpenCV / no webcam -> camera panel explains why; the timer still works
+    - no ultralytics / model -> video shown with "Detection off"
+    - no pyserial / no Arduino -> GUI runs; Arduino tab says not connected
+    - USB unplugged mid-session -> "Connection lost", reconnect from the tab
+
+i) Arduino port is detected automatically (looks for ttyACM/ttyUSB/Arduino/CH340),
+   so we don't need to edit COM8 vs /dev/ttyACM0 when switching computers.
+   If opening the port fails, the log suggests closing the Arduino IDE
+   Serial Monitor (only one program can use the port at a time).
+
+j) Camera: uses DirectShow on Windows (same as the group's code) and the
+   default backend on Linux/Pi.
+
+
+-------------------------------------------------------------
+6. SERIAL PROTOCOL (Pi -> Arduino)
+-------------------------------------------------------------
+
+Same as the group's, with one optional extra number at the end:
+
+    <alarm>,<distraction_seconds>,<remaining_seconds>\n      e.g. "0,12,1450"
+
+    alarm               1 = buzzer on, 0 = off          (group's field)
+    distraction_seconds current distraction, whole s    (group's field)
+    remaining_seconds   time left in the study session or break (NEW)
+
+Sent every 0.25 s at 9600 baud (same as before), plus right away when
+something changes (start, pause, alarm acknowledged, etc.).
+
+A.S.S_arduino.ino still works unchanged: it stops reading after the second
+number, so it simply ignores the new third number.
+
+Special values:
+    remaining = 0          -> session/run finished (upgraded sketch plays a tune)
+    a single "0,0,0" line  -> sent when the next session starts (plays the tune)
+    on Disconnect/Quit     -> "0,0,0" so the buzzer turns off
+
+Arduino -> Pi: whatever the Arduino prints is shown in the Arduino tab log
+(repeated identical lines are skipped).
+
+
+-------------------------------------------------------------
+7. LOG FILE: study_sessions.csv
+-------------------------------------------------------------
+
+One row per finished (or ended early) study session:
+
+    date, start, planned_min, session_time, distracted_time, distraction_pct,
+    times_distracted, completed (yes/no), session (e.g. 2/4),
+    break_set, break_earned
+
+Quitting in the middle of a study session that is at least 1 minute long also
+saves a row (completed = no). If the file is from an older version with fewer
+columns, it is upgraded automatically; old rows get blanks in the new columns.
+
+
+-------------------------------------------------------------
+8. UPGRADED ARDUINO SKETCH: arduino/study_display/study_display.ino
+-------------------------------------------------------------
+
+Optional. Use it instead of A.S.S_arduino.ino when the display/LED are wired.
+
+Wiring (default, TM1637 4-digit display module):
+    TM1637 CLK -> D2, DIO -> D3, VCC -> 5V, GND -> GND
+    Buzzer (+) -> D8       (same pin as the group's sketch)
+    LED        -> 220 ohm resistor -> A1, cathode -> GND
+    Library:  "TM1637" by Avishay Orpaz (Arduino Library Manager)
+
+Bare 12-pin 4-digit display instead of the module: set USE_TM1637 0. The
+wiring for that is in the comment at the top of the sketch. Set COMMON_ANODE
+to match the part.
+
+Options at the top of the sketch:
+    BUZZER_ACTIVE  0 = passive piezo (tone), 1 = active buzzer
+    ALARM_PULSE    1 = beep-beep-beep (default), 0 = continuous 1000 Hz
+                   tone like the group's sketch
+
+What it does:
+    Display:
+        "HI"            just powered on, nothing received yet
+        MM:SS           time remaining (HH:MM if an hour or more)
+        "d 37"          currently distracted, 37 s
+        "donE"          session/run finished
+        "----"          no message from the Pi for 3 s
+    LED:    off normally, solid while distracted, fast blink during alarm
+    Buzzer: alarm when the Pi says so; short tune at the end of a session
+            and when the next session starts
+    Safety: if the Pi stops sending (crash, cable unplugged), after 3 s it
+            turns the buzzer and LED off and shows "----". (With the group's
+            sketch the buzzer would stay on forever if the Pi crashed while
+            the alarm was on.)
+    Still prints "Alarm: x | Distraction: y" like the group's sketch.
+
+Limitation: the display shows study time and break time the same way (MM:SS);
+only the Pi screen tells them apart.
+
+
+-------------------------------------------------------------
+9. WHAT HAS / HASN'T BEEN TESTED
+-------------------------------------------------------------
+
+Tested (on Windows, using simulated camera detections):
+    - GUI opens and fits 800x480; all tabs lay out correctly
+    - Works with no camera / no OpenCV / no pyserial
+    - Distraction counting, alarm after delay, acknowledge + snooze
+    - Break calculation (incl. no-break case and ending early)
+    - Multi-session run: study -> break -> next session -> ... -> all done
+    - Serial messages sent in the right order and format
+    - CSV logging and upgrading an older log file
+    - Smoothing against simulated flickering detections
+
+NOT tested yet (needs the real hardware; please check these):
+    [ ] Real webcam + YOLO in the GUI on Windows
+    [ ] Same on the Raspberry Pi 5 (FPS, fullscreen, touchscreen)
+    [ ] Compiling/uploading study_display.ino (wasn't compiled here)
+    [ ] TM1637 display wiring, buzzer and LED with the real parts
+    [ ] A.S.S_arduino.ino with the GUI (should work as-is)
+    [ ] Tuning the smoothing numbers and confidence thresholds on real video
+
+
+-------------------------------------------------------------
+10. NOTES / OPEN QUESTIONS FOR THE GROUP
+-------------------------------------------------------------
+
+- Break after the last session: currently none. Keep or change?
+- Alarm after putting the phone down: keep ringing until acknowledged
+  (current default, same as our script) or stop automatically?
+- "tablet" in TARGET_OBJECTS never triggers: the standard YOLO (COCO)
+  model has no tablet class.
+- book threshold 0.10 is very low and probably sees "books" that aren't there.
+  Worth tuning.
+- Detection logic now lives in two places (Raspberry_Compatible_Code.py and
+  study_gui.py). Either keep them in sync or decide the GUI is the main
+  program going forward.
+- Other ideas for better tracking, not done yet: export the model to NCNN
+  for 2-3x faster detection on the Pi, use model.track() so the same phone
+  is followed between frames, use a pose model to check whether the phone
+  is in a hand / near the face, count "away from desk" time, or make an
+  Arduino "phone dock" sensor (phone removed = distracted).

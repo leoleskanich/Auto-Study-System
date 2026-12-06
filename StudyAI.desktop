@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=StudyAI
+Comment=Focus timer with webcam monitor and Arduino display
+Exec=/home/pi/StudyAI/run_studyai.sh --fullscreen
+Path=/home/pi/StudyAI
+Icon=accessories-clock
+Terminal=false
+Categories=Education;

@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local session logs (created by study_gui.py)
+study_sessions.csv
+study_log.csv
+
+# OS / editor junk
+desktop.ini
+Thumbs.db
+.DS_Store
+.vscode/
+
+# Extra model weights downloaded by ultralytics
+yolo26n.pt
