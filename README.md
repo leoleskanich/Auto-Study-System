@@ -2,7 +2,7 @@
 
 A study-focus monitor built around a Raspberry Pi 5, a USB webcam and an Arduino. A YOLO object-detection model watches your desk. If a phone overlaps your body for too long, the system counts it as a distraction, sounds a buzzer, flashes an LED, and shows the time on an LCD. A GUI, shown on a small portable 10-inch monitor and controlled with a keyboard and mouse, runs study/break sessions and logs the results.
 
-Course project for IT 254, built by a team.
+Course project for IT 254, built by Leo Leskanich, Jonathan Nguyen, Morgan Mills, Josh Kalmes, Nathan Pierce, and Domnick Traverson.
 
 ## How it works
 
