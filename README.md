@@ -1,6 +1,6 @@
 # Auto Study System (StudyAI)
 
-A study-focus monitor built around a Raspberry Pi 5, a USB webcam and an Arduino. A YOLO object-detection model watches your desk. If a phone overlaps your body for too long, the system counts it as a distraction, sounds a buzzer, flashes an LED, and shows the time on an LCD. A touch-friendly GUI, shown on a small portable 10-inch monitor, runs study/break sessions and logs the results.
+A study-focus monitor built around a Raspberry Pi 5, a USB webcam and an Arduino. A YOLO object-detection model watches your desk. If a phone overlaps your body for too long, the system counts it as a distraction, sounds a buzzer, flashes an LED, and shows the time on an LCD. A GUI, shown on a small portable 10-inch monitor and controlled with a keyboard and mouse, runs study/break sessions and logs the results.
 
 Course project for IT 254, built by a team.
 
@@ -29,7 +29,7 @@ Details of the session, break and smoothing rules are in [docs/CHANGES_FOR_REVIE
 
 | Path | What it is |
 |---|---|
-| `study_gui.py` | Main program: touch-friendly GUI + detection + serial output (Pi 5, also runs on Windows for testing) |
+| `study_gui.py` | Main program: GUI + detection + serial output (Pi 5, also runs on Windows for testing) |
 | `Raspberry_Compatible_Code.py` | Command-line detection + alarm loop (no GUI) for the Pi |
 | `run_studyai.sh`, `StudyAI.desktop` | Pi launcher and desktop shortcut (edit paths if the project isn't in `/home/pi/StudyAI`) |
 | `arduino/Arduino_Timer_Code/` | **Final sketch.** 16x2 LCD + buzzer + LED, reads the 4-field serial line |
@@ -42,7 +42,8 @@ Details of the session, break and smoothing rules are in [docs/CHANGES_FOR_REVIE
 ## Hardware
 
 - Raspberry Pi 5
-- Small portable 10-inch monitor to display the GUI, which keeps the whole system compact and portable (the GUI is laid out for 800x480 and can be resized)
+- Small portable 10-inch monitor (not a touchscreen) to display the GUI, which keeps the whole system compact and portable. The GUI is laid out for 800x480 and can be resized.
+- USB keyboard and mouse to control the GUI
 - USB webcam
 - Arduino (developed against an Arduino Mega 2560) connected to the Pi over USB
 - 16x2 LCD (4-bit mode), buzzer, LED with a 220 Ω resistor
@@ -97,6 +98,7 @@ This was a team project. My part:
 
 ## Notes and limitations
 
+- The project currently needs a **keyboard and mouse** connected to the Pi. The monitor is not a touchscreen. The GUI was designed with large, touch-friendly buttons, so touch input may work with a touchscreen later, but it hasn't been tested.
 - The system reports *observable objects* (a phone overlapping a person), not proven attention.
 - The standard COCO YOLO model has no `tablet` class, so that entry never triggers. The `book` threshold (0.10) is very low and worth tuning.
 - Detection thresholds and smoothing values were tuned on limited test footage. Re-tune them for your own camera angle and lighting.
