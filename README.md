@@ -84,13 +84,14 @@ Keys: `Space` start/pause · `A` silence alarm · `F11` fullscreen · `Esc` leav
 
 The GUI keeps working as a plain timer if the camera, YOLO model or Arduino is missing.
 
-## Team and contributions
+## Personal contributions
 
-| Member | Contributions |
-|---|---|
-| **Leo** | Built the working prototype of the whole system, including the **AI detection system** (YOLO person/phone detection and distraction logic). Converted the Arduino code so it works with both the Pi 5 GUI and the detection system. Debugged the integration between camera, detection, GUI, serial link and Arduino. Worked on the **hardware for displaying the GUI** and **tested camera angles**. |
-| [Teammate name] | [Role / contributions] |
-| [Teammate name] | [Role / contributions] |
+This was a team project. My part:
+
+- Built the working prototype of the whole system, including the **AI detection system** (YOLO person/phone detection and distraction logic).
+- Converted the Arduino code so it works with both the Pi 5 GUI and the detection system.
+- Debugged the integration between the camera, detection, GUI, serial link and Arduino.
+- Worked on the **hardware for displaying the GUI** and **tested camera angles**.
 
 ## Notes and limitations
 
