@@ -23,7 +23,7 @@ Course project for IT 254, built by a team.
    `phase` is `S` study, `P` study paused, `R` ready, `B` break, `Q` break paused, `W` break waiting, `D` done. If the Arduino hears nothing for 3 s it silences the buzzer and LED, so a crashed Pi can't leave the alarm on.
 4. **Sessions.** The GUI runs study → break → study … for a chosen number of sessions. The break length is the set break time minus that session's distracted time. Results go to `study_sessions.csv`.
 
-Details of the session, break and smoothing rules are in [docs/CHANGES_FOR_REVIEW.txt](docs/CHANGES_FOR_REVIEW.txt). Parts of it predate the final LCD sketch and 4-field serial format.
+Detection is smoothed over the last 3 seconds of frames, so one frame where YOLO misses the phone doesn't reset the distraction timer. Ending a study session early earns no break, and the phone isn't monitored during breaks. The thresholds and timings are constants at the top of `study_gui.py`.
 
 ## Repository layout
 
